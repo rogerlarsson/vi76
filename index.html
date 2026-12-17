@@ -1,1 +1,1063 @@
-placeholder
+<!DOCTYPE html>
+<html lang="en" data-theme="1976">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vi 76 — single-file vi editor</title>
+  <style>
+    :root {
+      --font-mono: "Courier New", Courier, monospace;
+      --font-ui: system-ui, -apple-system, sans-serif;
+    }
+
+    html[data-theme="1976"] {
+      --desktop-bg: #141916;
+      --win-bg: #262d28;
+      --win-border: #47544b;
+      --title-bg: #1b3b28;
+      --title-fg: #d9ffe8;
+      --editor-bg: #070d09;
+      --editor-fg: #39ff7a;
+      --gutter-bg: #0c140f;
+      --gutter-fg: #1f8f46;
+      --cursor-bg: #39ff7a;
+      --cursor-fg: #070d09;
+      --visual-bg: #16532b;
+      --search-bg: #c8b400;
+      --search-fg: #070d09;
+      --status-bg: #262d28;
+      --status-fg: #c6d6cb;
+      --cmd-bg: #070d09;
+      --cmd-fg: #e6fff0;
+      --accent: #2ea858;
+      --radius: 0px;
+    }
+
+    html[data-theme="2026"] {
+      --desktop-bg: #0f172a;
+      --win-bg: #1e293b;
+      --win-border: #334155;
+      --title-bg: #1e293b;
+      --title-fg: #e2e8f0;
+      --editor-bg: #0b1120;
+      --editor-fg: #e2e8f0;
+      --gutter-bg: #0f172a;
+      --gutter-fg: #64748b;
+      --cursor-bg: #38bdf8;
+      --cursor-fg: #0b1120;
+      --visual-bg: #1d4ed8;
+      --search-bg: #f59e0b;
+      --search-fg: #0f172a;
+      --status-bg: #1e293b;
+      --status-fg: #cbd5e1;
+      --cmd-bg: #0f172a;
+      --cmd-fg: #f8fafc;
+      --accent: #38bdf8;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--desktop-bg);
+      font-family: var(--font-ui);
+      padding: 16px;
+    }
+
+    .window {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--win-bg);
+      border: 1px solid var(--win-border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .titlebar {
+      flex: 0 0 auto;
+      background: var(--title-bg);
+      color: var(--title-fg);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .menubar {
+      flex: 0 0 auto;
+      display: flex;
+      gap: 14px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--status-fg);
+      border-bottom: 1px solid var(--win-border);
+    }
+
+    .menubar button, .titlebar button {
+      background: transparent;
+      color: inherit;
+      border: 1px solid var(--win-border);
+      border-radius: calc(var(--radius) / 2);
+      padding: 3px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .menubar button {
+      border: none;
+      padding: 2px 4px;
+    }
+
+    .menubar button:hover {
+      text-decoration: underline;
+    }
+
+    .editor-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      background: var(--editor-bg);
+      color: var(--editor-fg);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 8px 0;
+      outline: none;
+    }
+
+    .line {
+      display: flex;
+      white-space: pre;
+      min-height: 21px;
+    }
+
+    .gutter {
+      width: 48px;
+      flex: 0 0 48px;
+      text-align: right;
+      padding-right: 10px;
+      background: var(--gutter-bg);
+      color: var(--gutter-fg);
+      user-select: none;
+    }
+
+    .code {
+      flex: 1 1 auto;
+      padding-left: 8px;
+      padding-right: 16px;
+    }
+
+    .cur {
+      background: var(--cursor-bg);
+      color: var(--cursor-fg);
+    }
+
+    .cur-ins {
+      border-left: 2px solid var(--cursor-bg);
+      margin-left: -1px;
+    }
+
+    .vis {
+      background: var(--visual-bg);
+      color: #fff;
+    }
+
+    .srch {
+      background: var(--search-bg);
+      color: var(--search-fg);
+    }
+
+    .tilde {
+      color: var(--gutter-fg);
+    }
+
+    .statusbar {
+      flex: 0 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--status-bg);
+      color: var(--status-fg);
+      border-top: 1px solid var(--win-border);
+    }
+
+    .badge {
+      font-weight: 700;
+      padding: 1px 6px;
+      margin-right: 8px;
+      background: var(--accent);
+      color: #070d09;
+    }
+
+    .cmdline {
+      flex: 0 0 24px;
+      padding: 3px 10px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      background: var(--cmd-bg);
+      color: var(--cmd-fg);
+      white-space: pre;
+      overflow: hidden;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      max-height: 80vh;
+      overflow: auto;
+      background: var(--win-bg);
+      color: var(--status-fg);
+      border: 1px solid var(--win-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      font-size: 13px;
+    }
+
+    .modal-card table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    .modal-card th, .modal-card td {
+      text-align: left;
+      padding: 4px 6px;
+      border-bottom: 1px solid var(--win-border);
+    }
+
+    #fileInput { display: none; }
+  </style>
+</head>
+<body>
+  <div class="window">
+    <div class="titlebar">
+      <div>vi 76 <span id="titleFile" style="font-weight:400;opacity:0.8;">— scratch.txt</span></div>
+      <div style="display:flex;gap:6px;">
+        <button id="themeBtn" type="button">Theme: 1976</button>
+        <button id="helpBtn" type="button">:help</button>
+      </div>
+    </div>
+
+    <div class="menubar">
+      <button id="btnOpen" type="button">Open (:e)</button>
+      <button id="btnSave" type="button">Save (:w)</button>
+      <button id="btnDownload" type="button">Download</button>
+      <button id="btnNu" type="button">Toggle :set nu</button>
+      <button id="btnClear" type="button">New (:q!)</button>
+    </div>
+
+    <div id="scroll" class="editor-scroll" tabindex="0"></div>
+
+    <div class="statusbar">
+      <div>
+        <span id="badge" class="badge">NORMAL</span>
+        <span id="fileLabel">scratch.txt</span>
+        <span id="modLabel"></span>
+      </div>
+      <div>
+        <span id="pendingLabel" style="margin-right:12px;"></span>
+        <span id="posLabel">1:1</span>
+        <span id="pctLabel" style="margin-left:10px;">Top</span>
+      </div>
+    </div>
+
+    <div id="cmdline" class="cmdline"></div>
+  </div>
+
+  <input id="fileInput" type="file" />
+
+  <div id="helpModal" class="modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>vi 76 quick reference</strong>
+        <button id="closeHelp" type="button">Close</button>
+      </div>
+      <table>
+        <tr><th>Key / Cmd</th><th>Action</th></tr>
+        <tr><td>i / a / I / A / o / O</td><td>INSERT mode</td></tr>
+        <tr><td>Esc</td><td>NORMAL mode</td></tr>
+        <tr><td>v / V</td><td>VISUAL char / line mode</td></tr>
+        <tr><td>h j k l / w b e / 0 ^ $</td><td>Move (supports counts like 5j, 3w)</td></tr>
+        <tr><td>gg / G / f&lt;c&gt;</td><td>Top, bottom, find char on line</td></tr>
+        <tr><td>d / y / c + motion, dd, yy, cc</td><td>Delete, yank, change</td></tr>
+        <tr><td>x / p / P / r&lt;c&gt; / J / ~</td><td>Del char, paste, replace, join, case</td></tr>
+        <tr><td>u / Ctrl+r</td><td>Undo / Redo</td></tr>
+        <tr><td>/pat / n / N</td><td>Search forward / next / prev</td></tr>
+        <tr><td>:w / :download / :e / :q!</td><td>Save, download, open, clear</td></tr>
+        <tr><td>:s/a/b/g / :%s/a/b/g</td><td>Substitute regex</td></tr>
+        <tr><td>:set nu / :set nonu / :&lt;n&gt;</td><td>Line numbers / jump to line</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("error", (ev) => {
+      const cmd = document.getElementById("cmdline");
+      if (cmd) cmd.textContent = "Error: " + (ev.message || "script error");
+    });
+
+    (function () {
+      const STORE_KEY = "vi76_buf_v1";
+      const THEME_KEY = "vi76_theme_v1";
+
+      const state = {
+        lines: [
+          "Welcome to vi 76 — single-file vi editor.",
+          "",
+          "Click here or type directly:",
+          "  Move:   h j k l, w b e, 0 ^ $, gg G",
+          "  Insert: i / a / o, then Esc for NORMAL",
+          "  Edit:   dw, dd, yy, p, P, x, r, J, ~, u, Ctrl+r",
+          "  Visual: v or V, then d / y / c",
+          "  Search: /vi then n or N",
+          "  Ex:     :w, :download, :%s/vi/Vi/g, :set nonu, :help"
+        ],
+        cursor: { row: 0, col: 0 },
+        desiredCol: 0,
+        mode: "NORMAL",
+        anchor: null,
+        reg: { type: "char", text: "" },
+        undoStack: [],
+        redoStack: [],
+        nu: true,
+        tabstop: 4,
+        filename: "scratch.txt",
+        modified: false,
+        cmd: "",
+        msg: "Type :help for shortcuts",
+        search: { pat: "", dir: 1 },
+        pending: { count: "", op: null, key: "" }
+      };
+
+      const scrollEl = document.getElementById("scroll");
+      const badgeEl = document.getElementById("badge");
+      const fileLabelEl = document.getElementById("fileLabel");
+      const modLabelEl = document.getElementById("modLabel");
+      const titleFileEl = document.getElementById("titleFile");
+      const pendingEl = document.getElementById("pendingLabel");
+      const posEl = document.getElementById("posLabel");
+      const pctEl = document.getElementById("pctLabel");
+      const cmdEl = document.getElementById("cmdline");
+      const helpModal = document.getElementById("helpModal");
+      const themeBtn = document.getElementById("themeBtn");
+      const fileInput = document.getElementById("fileInput");
+
+      function applyTheme(t) {
+        document.documentElement.setAttribute("data-theme", t);
+        themeBtn.textContent = "Theme: " + t;
+        try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
+      }
+
+      function loadSaved() {
+        try {
+          const t = localStorage.getItem(THEME_KEY);
+          if (t === "1976" || t === "2026") applyTheme(t);
+          const raw = localStorage.getItem(STORE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.lines) && parsed.lines.length) {
+              state.lines = parsed.lines;
+              state.filename = parsed.filename || "scratch.txt";
+              if (typeof parsed.nu === "boolean") state.nu = parsed.nu;
+              state.msg = 'Loaded "' + state.filename + '"';
+            }
+          }
+        } catch (_) {}
+      }
+
+      function saveBuf(name) {
+        if (name) state.filename = name;
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify({
+            lines: state.lines,
+            filename: state.filename,
+            nu: state.nu
+          }));
+          state.modified = false;
+          state.msg = 'Saved "' + state.filename + '" (' + state.lines.length + "L)";
+        } catch (err) {
+          state.msg = "Save error: " + err.message;
+        }
+      }
+
+      function downloadBuf(name) {
+        const fname = name || state.filename || "scratch.txt";
+        const blob = new Blob([state.lines.join("\n")], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fname;
+        a.click();
+        URL.revokeObjectURL(url);
+        state.msg = 'Downloaded "' + fname + '"';
+      }
+
+      function clamp() {
+        if (!state.lines.length) state.lines = [""];
+        state.cursor.row = Math.max(0, Math.min(state.cursor.row, state.lines.length - 1));
+        const len = state.lines[state.cursor.row].length;
+        const maxC = state.mode === "INSERT" ? len : Math.max(0, len - 1);
+        state.cursor.col = Math.max(0, Math.min(state.cursor.col, maxC));
+      }
+
+      function snapshot() {
+        return { lines: state.lines.slice(), cursor: { row: state.cursor.row, col: state.cursor.col } };
+      }
+
+      function pushUndo() {
+        state.undoStack.push(snapshot());
+        if (state.undoStack.length > 200) state.undoStack.shift();
+        state.redoStack = [];
+      }
+
+      function doUndo() {
+        if (!state.undoStack.length) { state.msg = "Oldest change"; return; }
+        state.redoStack.push(snapshot());
+        const s = state.undoStack.pop();
+        state.lines = s.lines;
+        state.cursor = s.cursor;
+        state.modified = true;
+        clamp();
+        state.msg = "Undo";
+      }
+
+      function doRedo() {
+        if (!state.redoStack.length) { state.msg = "Newest change"; return; }
+        state.undoStack.push(snapshot());
+        const s = state.redoStack.pop();
+        state.lines = s.lines;
+        state.cursor = s.cursor;
+        state.modified = true;
+        clamp();
+        state.msg = "Redo";
+      }
+
+      function resetPending() {
+        state.pending = { count: "", op: null, key: "" };
+      }
+
+      function countVal() {
+        return state.pending.count ? Math.max(1, parseInt(state.pending.count, 10)) : 1;
+      }
+
+      function isWord(ch) {
+        return /[a-zA-Z0-9_]/.test(ch);
+      }
+
+      function nextWord(r, c) {
+        let row = r, col = c;
+        const line = state.lines[row];
+        if (col < line.length) {
+          if (isWord(line[col])) while (col < line.length && isWord(line[col])) col++;
+          else if (!/\s/.test(line[col])) while (col < line.length && !isWord(line[col]) && !/\s/.test(line[col])) col++;
+          while (col < line.length && /\s/.test(line[col])) col++;
+          if (col < line.length) return { row, col };
+        }
+        if (row < state.lines.length - 1) {
+          row++; col = 0;
+          while (col < state.lines[row].length && /\s/.test(state.lines[row][col])) col++;
+          return { row, col };
+        }
+        return { row, col: Math.max(0, line.length - 1) };
+      }
+
+      function prevWord(r, c) {
+        let row = r, col = c;
+        if (col === 0) {
+          if (row === 0) return { row: 0, col: 0 };
+          row--; col = Math.max(0, state.lines[row].length - 1);
+        } else col--;
+        while (row >= 0) {
+          const line = state.lines[row];
+          while (col >= 0 && /\s/.test(line[col])) col--;
+          if (col >= 0) {
+            if (isWord(line[col])) while (col > 0 && isWord(line[col - 1])) col--;
+            else while (col > 0 && !isWord(line[col - 1]) && !/\s/.test(line[col - 1])) col--;
+            return { row, col };
+          }
+          if (row === 0) return { row: 0, col: 0 };
+          row--; col = Math.max(0, state.lines[row].length - 1);
+        }
+        return { row: 0, col: 0 };
+      }
+
+      function endWord(r, c) {
+        let row = r, col = c;
+        if (col < state.lines[row].length - 1) col++;
+        else if (row < state.lines.length - 1) { row++; col = 0; }
+        while (row < state.lines.length) {
+          const line = state.lines[row];
+          while (col < line.length && /\s/.test(line[col])) col++;
+          if (col < line.length) {
+            if (isWord(line[col])) while (col < line.length - 1 && isWord(line[col + 1])) col++;
+            else while (col < line.length - 1 && !isWord(line[col + 1]) && !/\s/.test(line[col + 1])) col++;
+            return { row, col };
+          }
+          row++; col = 0;
+        }
+        const lr = state.lines.length - 1;
+        return { row: lr, col: Math.max(0, state.lines[lr].length - 1) };
+      }
+
+      function motion(k, n, ch) {
+        const { row, col } = state.cursor;
+        const line = state.lines[row];
+        if (k === "h") return { row, col: Math.max(0, col - n), mode: "char", inc: false, keepCol: true };
+        if (k === "l") return { row, col: Math.min(Math.max(0, line.length - 1), col + n), mode: "char", inc: false, keepCol: true };
+        if (k === "j") {
+          const nr = Math.min(state.lines.length - 1, row + n);
+          return { row: nr, col: Math.min(Math.max(0, state.lines[nr].length - 1), state.desiredCol), mode: "line", inc: true, keepCol: false };
+        }
+        if (k === "k") {
+          const nr = Math.max(0, row - n);
+          return { row: nr, col: Math.min(Math.max(0, state.lines[nr].length - 1), state.desiredCol), mode: "line", inc: true, keepCol: false };
+        }
+        if (k === "0") return { row, col: 0, mode: "char", inc: false, keepCol: true };
+        if (k === "^") {
+          const i = line.search(/\S/);
+          return { row, col: i < 0 ? 0 : i, mode: "char", inc: false, keepCol: true };
+        }
+        if (k === "$") return { row, col: Math.max(0, line.length - 1), mode: "char", inc: true, keepCol: true };
+        if (k === "w") { let p = { row, col }; for (let i = 0; i < n; i++) p = nextWord(p.row, p.col); return { row: p.row, col: p.col, mode: "char", inc: false, keepCol: true }; }
+        if (k === "b") { let p = { row, col }; for (let i = 0; i < n; i++) p = prevWord(p.row, p.col); return { row: p.row, col: p.col, mode: "char", inc: false, keepCol: true }; }
+        if (k === "e") { let p = { row, col }; for (let i = 0; i < n; i++) p = endWord(p.row, p.col); return { row: p.row, col: p.col, mode: "char", inc: true, keepCol: true }; }
+        if (k === "G") {
+          const tr = state.pending.count ? Math.min(state.lines.length - 1, n - 1) : state.lines.length - 1;
+          return { row: tr, col: 0, mode: "line", inc: true, keepCol: true };
+        }
+        if (k === "gg") {
+          const tr = state.pending.count ? Math.min(state.lines.length - 1, n - 1) : 0;
+          return { row: tr, col: 0, mode: "line", inc: true, keepCol: true };
+        }
+        if (k === "f" && ch) {
+          const idx = line.indexOf(ch, col + 1);
+          return idx < 0 ? null : { row, col: idx, mode: "char", inc: true, keepCol: true };
+        }
+        return null;
+      }
+
+      function normSpan(a, b, mode, inc) {
+        let s = { row: a.row, col: a.col };
+        let e = { row: b.row, col: b.col };
+        if (s.row > e.row || (s.row === e.row && s.col > e.col)) {
+          const tmp = s; s = e; e = tmp;
+        }
+        return { start: s, end: e, mode: mode || "char", inclusive: inc !== false };
+      }
+
+      function spanText(sp) {
+        if (sp.mode === "line") return state.lines.slice(sp.start.row, sp.end.row + 1).join("\n");
+        if (sp.start.row === sp.end.row) {
+          return state.lines[sp.start.row].slice(sp.start.col, sp.inclusive ? sp.end.col + 1 : sp.end.col);
+        }
+        const out = [state.lines[sp.start.row].slice(sp.start.col)];
+        for (let r = sp.start.row + 1; r < sp.end.row; r++) out.push(state.lines[r]);
+        out.push(state.lines[sp.end.row].slice(0, sp.inclusive ? sp.end.col + 1 : sp.end.col));
+        return out.join("\n");
+      }
+
+      function doOp(op, sp) {
+        state.reg = { type: sp.mode, text: spanText(sp) };
+        if (op === "y") {
+          state.cursor = { row: sp.start.row, col: sp.start.col };
+          clamp();
+          return;
+        }
+        pushUndo();
+        if (sp.mode === "line") {
+          state.lines.splice(sp.start.row, sp.end.row - sp.start.row + 1);
+          if (!state.lines.length) state.lines = [""];
+          state.cursor = { row: Math.min(sp.start.row, state.lines.length - 1), col: 0 };
+        } else if (sp.start.row === sp.end.row) {
+          const ln = state.lines[sp.start.row];
+          const endIdx = sp.inclusive ? sp.end.col + 1 : sp.end.col;
+          state.lines[sp.start.row] = ln.slice(0, sp.start.col) + ln.slice(endIdx);
+          state.cursor = { row: sp.start.row, col: sp.start.col };
+        } else {
+          const head = state.lines[sp.start.row].slice(0, sp.start.col);
+          const tail = state.lines[sp.end.row].slice(sp.inclusive ? sp.end.col + 1 : sp.end.col);
+          state.lines.splice(sp.start.row, sp.end.row - sp.start.row + 1, head + tail);
+          state.cursor = { row: sp.start.row, col: sp.start.col };
+        }
+        state.modified = true;
+        if (op === "c") state.mode = "INSERT";
+        clamp();
+      }
+
+      function doPaste(after) {
+        if (!state.reg.text) return;
+        pushUndo();
+        if (state.reg.type === "line") {
+          const add = state.reg.text.split("\n");
+          const at = after ? state.cursor.row + 1 : state.cursor.row;
+          state.lines.splice(at, 0, ...add);
+          state.cursor = { row: at, col: 0 };
+        } else {
+          const ln = state.lines[state.cursor.row];
+          const at = after ? Math.min(ln.length, state.cursor.col + 1) : state.cursor.col;
+          const parts = state.reg.text.split("\n");
+          if (parts.length === 1) {
+            state.lines[state.cursor.row] = ln.slice(0, at) + parts[0] + ln.slice(at);
+            state.cursor.col = Math.max(0, at + parts[0].length - 1);
+          } else {
+            const head = ln.slice(0, at) + parts[0];
+            const tail = parts[parts.length - 1] + ln.slice(at);
+            state.lines.splice(state.cursor.row, 1, head, ...parts.slice(1, -1), tail);
+            state.cursor.col = at;
+          }
+        }
+        state.modified = true;
+        clamp();
+      }
+
+      function doSearch(pat, dir) {
+        if (!pat) return;
+        state.search = { pat, dir };
+        let re;
+        try { re = new RegExp(pat, "g"); } catch (err) { state.msg = "Bad regex: " + err.message; return; }
+        const n = state.lines.length;
+        for (let step = 0; step < n; step++) {
+          const r = (state.cursor.row + step * dir + n) % n;
+          re.lastIndex = 0;
+          let m;
+          while ((m = re.exec(state.lines[r])) !== null) {
+            if (step === 0 && dir === 1 && m.index <= state.cursor.col) continue;
+            if (step === 0 && dir === -1 && m.index >= state.cursor.col) continue;
+            state.cursor = { row: r, col: m.index };
+            state.desiredCol = m.index;
+            state.msg = "";
+            return;
+          }
+        }
+        state.msg = "Not found: " + pat;
+      }
+
+      function runEx(raw) {
+        const cmd = raw.trim();
+        if (!cmd) return;
+        if (/^\d+$/.test(cmd)) {
+          state.cursor = { row: Math.max(0, Math.min(state.lines.length - 1, parseInt(cmd, 10) - 1)), col: 0 };
+          state.msg = "Line " + (state.cursor.row + 1);
+          return;
+        }
+        const parts = cmd.split(/\s+/);
+        const verb = parts[0];
+        const arg = parts.slice(1).join(" ");
+
+        if (verb === "w" || verb === "write" || verb === "wq") { saveBuf(arg || null); return; }
+        if (verb === "download") { downloadBuf(arg || null); return; }
+        if (verb === "e" || verb === "edit") { fileInput.click(); return; }
+        if (verb === "q!") {
+          pushUndo();
+          state.lines = [""];
+          state.cursor = { row: 0, col: 0 };
+          state.filename = "untitled.txt";
+          state.modified = false;
+          state.msg = "Cleared";
+          return;
+        }
+        if (verb === "q" || verb === "quit") {
+          state.msg = state.modified ? "Unsaved changes (use :q!)" : "Use :q! to clear buffer";
+          return;
+        }
+        if (verb === "help" || verb === "h") { helpModal.classList.add("open"); return; }
+        if (verb === "set") {
+          if (arg === "nu" || arg === "number") { state.nu = true; state.msg = "set nu"; }
+          else if (arg === "nonu" || arg === "nonumber") { state.nu = false; state.msg = "set nonu"; }
+          else if (arg.indexOf("tabstop=") === 0) {
+            const v = parseInt(arg.split("=")[1], 10);
+            if (v >= 1 && v <= 16) { state.tabstop = v; state.msg = "tabstop=" + v; }
+          } else state.msg = "Unknown option: " + arg;
+          return;
+        }
+
+        const slashIdx = cmd.indexOf("/");
+        if ((cmd.indexOf("s/") === 0 || cmd.indexOf("%s/") === 0) && slashIdx > 0) {
+          const whole = cmd.indexOf("%s/") === 0;
+          const body = cmd.slice(whole ? 3 : 2);
+          const firstSep = body.indexOf("/");
+          const secondSep = firstSep >= 0 ? body.indexOf("/", firstSep + 1) : -1;
+          if (firstSep >= 0 && secondSep >= 0) {
+            const pat = body.slice(0, firstSep);
+            const rep = body.slice(firstSep + 1, secondSep);
+            const flg = body.slice(secondSep + 1) || "g";
+            let re;
+            try { re = new RegExp(pat, flg); } catch (err) { state.msg = "Bad regex: " + err.message; return; }
+            pushUndo();
+            let hits = 0;
+            const startR = whole ? 0 : state.cursor.row;
+            const endR = whole ? state.lines.length - 1 : state.cursor.row;
+            for (let r = startR; r <= endR; r++) {
+              state.lines[r] = state.lines[r].replace(re, () => { hits++; return rep; });
+            }
+            if (hits) state.modified = true;
+            clamp();
+            state.msg = hits + " substitution(s)";
+            return;
+          }
+        }
+
+        state.msg = "Not an editor command: " + verb;
+      }
+
+      function onKey(e) {
+        if (helpModal.classList.contains("open")) {
+          if (e.key === "Escape") { helpModal.classList.remove("open"); scrollEl.focus(); }
+          return;
+        }
+
+        if (["Tab", "Backspace", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.key) >= 0 ||
+            (e.ctrlKey && e.key.toLowerCase() === "r") ||
+            (state.mode === "NORMAL" && (e.key === "/" || e.key === " "))) {
+          e.preventDefault();
+        }
+
+        if (e.key === "Escape") {
+          if (state.mode === "INSERT") state.cursor.col = Math.max(0, state.cursor.col - 1);
+          state.mode = "NORMAL";
+          state.anchor = null;
+          state.cmd = "";
+          resetPending();
+          clamp();
+          render();
+          return;
+        }
+
+        if (state.mode === "COMMAND" || state.mode === "SEARCH") {
+          if (e.key === "Enter") {
+            const buf = state.cmd;
+            const m = state.mode;
+            state.mode = "NORMAL";
+            state.cmd = "";
+            if (m === "COMMAND") runEx(buf);
+            else doSearch(buf, 1);
+          } else if (e.key === "Backspace") {
+            state.cmd = state.cmd.slice(0, -1);
+          } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+            state.cmd += e.key;
+          }
+          render();
+          return;
+        }
+
+        if (state.mode === "INSERT") {
+          if (e.ctrlKey || e.metaKey) return;
+          const r = state.cursor.row, c = state.cursor.col;
+          const ln = state.lines[r];
+          if (e.key === "Enter") {
+            state.lines.splice(r, 1, ln.slice(0, c), ln.slice(c));
+            state.cursor = { row: r + 1, col: 0 };
+            state.modified = true;
+          } else if (e.key === "Backspace") {
+            if (c > 0) { state.lines[r] = ln.slice(0, c - 1) + ln.slice(c); state.cursor.col--; state.modified = true; }
+            else if (r > 0) { const pl = state.lines[r - 1].length; state.lines[r - 1] += ln; state.lines.splice(r, 1); state.cursor = { row: r - 1, col: pl }; state.modified = true; }
+          } else if (e.key === "Tab") {
+            const sp = " ".repeat(state.tabstop);
+            state.lines[r] = ln.slice(0, c) + sp + ln.slice(c);
+            state.cursor.col += sp.length;
+            state.modified = true;
+          } else if (e.key === "ArrowLeft") state.cursor.col = Math.max(0, c - 1);
+          else if (e.key === "ArrowRight") state.cursor.col = Math.min(ln.length, c + 1);
+          else if (e.key === "ArrowUp") state.cursor.row = Math.max(0, r - 1);
+          else if (e.key === "ArrowDown") state.cursor.row = Math.min(state.lines.length - 1, r + 1);
+          else if (e.key.length === 1) {
+            state.lines[r] = ln.slice(0, c) + e.key + ln.slice(c);
+            state.cursor.col++;
+            state.modified = true;
+          }
+          clamp();
+          render();
+          return;
+        }
+
+        if (state.mode === "VISUAL" || state.mode === "VISUAL_LINE") {
+          if (e.key === "d" || e.key === "y" || e.key === "c") {
+            const sp = normSpan(state.anchor, state.cursor, state.mode === "VISUAL_LINE" ? "line" : "char", true);
+            state.mode = "NORMAL";
+            state.anchor = null;
+            doOp(e.key, sp);
+          } else {
+            const m = motion(e.key, 1);
+            if (m) { state.cursor = { row: m.row, col: m.col }; if (m.keepCol) state.desiredCol = m.col; clamp(); }
+          }
+          render();
+          return;
+        }
+
+        if (e.ctrlKey && e.key.toLowerCase() === "r") { doRedo(); resetPending(); render(); return; }
+
+        if (state.pending.key) {
+          const pk = state.pending.key;
+          if (pk === "r" && e.key.length === 1) {
+            pushUndo();
+            const ln = state.lines[state.cursor.row];
+            if (ln.length) {
+              state.lines[state.cursor.row] = ln.slice(0, state.cursor.col) + e.key + ln.slice(state.cursor.col + 1);
+              state.modified = true;
+            }
+          } else if (pk === "f" && e.key.length === 1) {
+            const m = motion("f", countVal(), e.key);
+            if (m) {
+              if (state.pending.op) doOp(state.pending.op, normSpan(state.cursor, m, "char", true));
+              else { state.cursor = { row: m.row, col: m.col }; state.desiredCol = m.col; }
+            }
+          } else if (pk === "g" && e.key === "g") {
+            const m = motion("gg", countVal());
+            if (m) {
+              if (state.pending.op) doOp(state.pending.op, normSpan(state.cursor, m, "line", true));
+              else { state.cursor = { row: m.row, col: m.col }; state.desiredCol = m.col; }
+            }
+          }
+          resetPending();
+          clamp();
+          render();
+          return;
+        }
+
+        if (/^[1-9]$/.test(e.key) || (e.key === "0" && state.pending.count)) {
+          state.pending.count += e.key;
+          render();
+          return;
+        }
+
+        if (e.key === "d" || e.key === "y" || e.key === "c") {
+          if (state.pending.op === e.key) {
+            const endRow = Math.min(state.lines.length - 1, state.cursor.row + countVal() - 1);
+            doOp(e.key, { start: { row: state.cursor.row, col: 0 }, end: { row: endRow, col: 0 }, mode: "line", inclusive: true });
+            resetPending();
+          } else {
+            state.pending.op = e.key;
+          }
+          render();
+          return;
+        }
+
+        const arrows = { ArrowLeft: "h", ArrowRight: "l", ArrowUp: "k", ArrowDown: "j" };
+        const mk = arrows[e.key] || e.key;
+        if (["h", "j", "k", "l", "w", "b", "e", "0", "^", "$", "G"].indexOf(mk) >= 0) {
+          const m = motion(mk, countVal());
+          if (m) {
+            if (state.pending.op) doOp(state.pending.op, normSpan(state.cursor, m, m.mode, m.inc));
+            else { state.cursor = { row: m.row, col: m.col }; if (m.keepCol) state.desiredCol = m.col; }
+          }
+          resetPending();
+          clamp();
+          render();
+          return;
+        }
+
+        if (["g", "f", "r"].indexOf(e.key) >= 0) {
+          state.pending.key = e.key;
+          render();
+          return;
+        }
+
+        state.msg = "";
+        const r = state.cursor.row, c = state.cursor.col;
+        if (e.key === "i") { pushUndo(); state.mode = "INSERT"; }
+        else if (e.key === "a") { pushUndo(); state.mode = "INSERT"; state.cursor.col = Math.min(state.lines[r].length, c + 1); }
+        else if (e.key === "I") { pushUndo(); state.mode = "INSERT"; state.cursor.col = 0; }
+        else if (e.key === "A") { pushUndo(); state.mode = "INSERT"; state.cursor.col = state.lines[r].length; }
+        else if (e.key === "o") { pushUndo(); state.lines.splice(r + 1, 0, ""); state.cursor = { row: r + 1, col: 0 }; state.mode = "INSERT"; state.modified = true; }
+        else if (e.key === "O") { pushUndo(); state.lines.splice(r, 0, ""); state.cursor = { row: r, col: 0 }; state.mode = "INSERT"; state.modified = true; }
+        else if (e.key === "v") { state.mode = "VISUAL"; state.anchor = { row: r, col: c }; }
+        else if (e.key === "V") { state.mode = "VISUAL_LINE"; state.anchor = { row: r, col: c }; }
+        else if (e.key === "x") {
+          const ln = state.lines[r];
+          if (ln.length) { pushUndo(); state.reg = { type: "char", text: ln[c] }; state.lines[r] = ln.slice(0, c) + ln.slice(c + 1); state.modified = true; clamp(); }
+        } else if (e.key === "~") {
+          const ln = state.lines[r];
+          if (ln.length) {
+            pushUndo();
+            const ch = ln[c];
+            const fl = ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase();
+            state.lines[r] = ln.slice(0, c) + fl + ln.slice(c + 1);
+            state.cursor.col = Math.min(ln.length - 1, c + 1);
+            state.modified = true;
+          }
+        } else if (e.key === "J") {
+          if (r < state.lines.length - 1) {
+            pushUndo();
+            const nxt = state.lines[r + 1].trimStart();
+            state.lines[r] += nxt ? " " + nxt : "";
+            state.lines.splice(r + 1, 1);
+            state.modified = true;
+          }
+        } else if (e.key === "p") doPaste(true);
+        else if (e.key === "P") doPaste(false);
+        else if (e.key === "u") doUndo();
+        else if (e.key === ":") { state.mode = "COMMAND"; state.cmd = ""; }
+        else if (e.key === "/") { state.mode = "SEARCH"; state.cmd = ""; }
+        else if (e.key === "n") doSearch(state.search.pat, state.search.dir);
+        else if (e.key === "N") doSearch(state.search.pat, -state.search.dir);
+
+        resetPending();
+        render();
+      }
+
+      function render() {
+        const frag = document.createDocumentFragment();
+        const vsp = (state.mode === "VISUAL" || state.mode === "VISUAL_LINE") && state.anchor
+          ? normSpan(state.anchor, state.cursor, state.mode === "VISUAL_LINE" ? "line" : "char", true)
+          : null;
+
+        let sre = null;
+        if (state.search.pat) { try { sre = new RegExp(state.search.pat, "g"); } catch (_) {} }
+
+        for (let r = 0; r < state.lines.length; r++) {
+          const text = state.lines[r];
+          const rowEl = document.createElement("div");
+          rowEl.className = "line";
+
+          if (state.nu) {
+            const g = document.createElement("div");
+            g.className = "gutter";
+            g.textContent = String(r + 1);
+            rowEl.appendChild(g);
+          }
+
+          const codeEl = document.createElement("div");
+          codeEl.className = "code";
+
+          const smask = [];
+          if (sre && text.length) {
+            sre.lastIndex = 0;
+            let m;
+            while ((m = sre.exec(text)) !== null) {
+              if (!m[0].length) break;
+              for (let i = m.index; i < m.index + m[0].length; i++) smask[i] = true;
+            }
+          }
+
+          const endC = Math.max(text.length, r === state.cursor.row ? state.cursor.col + 1 : 1);
+          for (let c = 0; c < endC; c++) {
+            const ch = c < text.length ? text[c] : " ";
+            const isCur = r === state.cursor.row && c === state.cursor.col;
+
+            let isVis = false;
+            if (vsp) {
+              if (vsp.mode === "line") isVis = r >= vsp.start.row && r <= vsp.end.row;
+              else if (r > vsp.start.row && r < vsp.end.row) isVis = true;
+              else if (r === vsp.start.row && r === vsp.end.row) isVis = c >= vsp.start.col && c <= vsp.end.col;
+              else if (r === vsp.start.row) isVis = c >= vsp.start.col;
+              else if (r === vsp.end.row) isVis = c <= vsp.end.col;
+            }
+
+            let cls = "";
+            if (isCur && state.mode === "INSERT") cls = "cur-ins";
+            else if (isCur) cls = "cur";
+            else if (isVis) cls = "vis";
+            else if (smask[c]) cls = "srch";
+
+            if (cls) {
+              const sp = document.createElement("span");
+              sp.className = cls;
+              sp.textContent = ch;
+              codeEl.appendChild(sp);
+            } else {
+              codeEl.appendChild(document.createTextNode(ch));
+            }
+          }
+
+          rowEl.appendChild(codeEl);
+          frag.appendChild(rowEl);
+        }
+
+        for (let i = 0; i < 4; i++) {
+          const t = document.createElement("div");
+          t.className = "line";
+          if (state.nu) {
+            const g = document.createElement("div");
+            g.className = "gutter";
+            t.appendChild(g);
+          }
+          const c = document.createElement("div");
+          c.className = "code tilde";
+          c.textContent = "~";
+          t.appendChild(c);
+          frag.appendChild(t);
+        }
+
+        scrollEl.replaceChildren(frag);
+        badgeEl.textContent = state.mode === "VISUAL_LINE" ? "V-LINE" : state.mode;
+        fileLabelEl.textContent = state.filename;
+        modLabelEl.textContent = state.modified ? " [+]" : "";
+        titleFileEl.textContent = "— " + state.filename + (state.modified ? " *" : "");
+        pendingEl.textContent = state.pending.count + (state.pending.op || "") + state.pending.key;
+        posEl.textContent = (state.cursor.row + 1) + ":" + (state.cursor.col + 1);
+        const pct = Math.round(((state.cursor.row + 1) / state.lines.length) * 100);
+        pctEl.textContent = state.cursor.row === 0 ? "Top" : state.cursor.row === state.lines.length - 1 ? "Bot" : pct + "%";
+
+        if (state.mode === "COMMAND") cmdEl.textContent = ":" + state.cmd + "_";
+        else if (state.mode === "SEARCH") cmdEl.textContent = "/" + state.cmd + "_";
+        else cmdEl.textContent = state.msg;
+      }
+
+      window.addEventListener("keydown", onKey);
+      scrollEl.addEventListener("click", () => scrollEl.focus());
+      themeBtn.addEventListener("click", () => {
+        applyTheme(document.documentElement.getAttribute("data-theme") === "1976" ? "2026" : "1976");
+        scrollEl.focus();
+      });
+      document.getElementById("helpBtn").addEventListener("click", () => helpModal.classList.add("open"));
+      document.getElementById("closeHelp").addEventListener("click", () => { helpModal.classList.remove("open"); scrollEl.focus(); });
+      document.getElementById("btnOpen").addEventListener("click", () => fileInput.click());
+      document.getElementById("btnSave").addEventListener("click", () => { saveBuf(); render(); scrollEl.focus(); });
+      document.getElementById("btnDownload").addEventListener("click", () => { downloadBuf(); render(); scrollEl.focus(); });
+      document.getElementById("btnNu").addEventListener("click", () => { state.nu = !state.nu; render(); scrollEl.focus(); });
+      document.getElementById("btnClear").addEventListener("click", () => { runEx("q!"); render(); scrollEl.focus(); });
+
+      fileInput.addEventListener("change", (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          pushUndo();
+          state.lines = String(r.result).replace(/\r\n/g, "\n").split("\n");
+          state.filename = f.name;
+          state.cursor = { row: 0, col: 0 };
+          state.modified = false;
+          state.msg = 'Read "' + f.name + '" (' + state.lines.length + "L)";
+          render();
+          scrollEl.focus();
+        };
+        r.readAsText(f);
+        e.target.value = "";
+      });
+
+      loadSaved();
+      render();
+      scrollEl.focus();
+    })();
+  </script>
+</body>
+</html>
