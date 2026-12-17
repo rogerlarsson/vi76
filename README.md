@@ -1,5 +1,7 @@
 # vi76
-A self-contained, single-file `vi`-like editor in the browser, styled with a toggleable `1976` terminal theme and `2026` modern theme.
+A self-contained, single-file `vi`-like editor in the browser. Co-developed with an AI. Use it directly online at [vi 76](https://rogerlarsson.github.io/vi76) 
+
+![vi76 Screenshot](screenshot76.png)
 
 ## Features
 
@@ -10,6 +12,3 @@ A self-contained, single-file `vi`-like editor in the browser, styled with a tog
 - **Persistence & Themes:** Saves buffers and `set nu` preference to `localStorage` on `:w`, supports file open and text download, and toggles between `1976` and `2026` themes.
 - **Responsive Viewport:** Automatically sizes to the browser window with a `16px` margin.
 
-## Running
-
-Open `index.html` directly in a web browser, or host it on any static web server or GitHub Pages. No build step or external dependencies required.
