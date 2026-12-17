@@ -310,6 +310,7 @@
         <tr><td>gg / G / f&lt;c&gt;</td><td>Top, bottom, find char on line</td></tr>
         <tr><td>d / y / c + motion, dd, yy, cc</td><td>Delete, yank, change</td></tr>
         <tr><td>x / p / P / r&lt;c&gt; / J / ~</td><td>Del char, paste, replace, join, case</td></tr>
+        <tr><td>Ctrl+v / Cmd+v / Paste</td><td>Paste system clipboard text</td></tr>
         <tr><td>u / Ctrl+r</td><td>Undo / Redo</td></tr>
         <tr><td>/pat / n / N</td><td>Search forward / next / prev</td></tr>
         <tr><td>:w / :download / :e / :q!</td><td>Save, download, open, clear</td></tr>
@@ -337,6 +338,7 @@
           "  Move:   h j k l, w b e, 0 ^ $, gg G",
           "  Insert: i / a / o, then Esc for NORMAL",
           "  Edit:   dw, dd, yy, p, P, x, r, J, ~, u, Ctrl+r",
+          "  Paste:  Ctrl+v / Cmd+v or right-click Paste",
           "  Visual: v or V, then d / y / c",
           "  Search: /vi then n or N",
           "  Ex:     :w, :download, :%s/vi/Vi/g, :set nonu, :help"
@@ -613,6 +615,33 @@
         clamp();
       }
 
+      function insertTextAtCursor(rawText) {
+        if (!rawText) return;
+        const normalized = String(rawText).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        const parts = normalized.split("\n");
+        pushUndo();
+        const r = state.cursor.row;
+        const ln = state.lines[r];
+        const at = state.mode === "INSERT"
+          ? state.cursor.col
+          : Math.min(ln.length, state.cursor.col + 1);
+
+        if (parts.length === 1) {
+          state.lines[r] = ln.slice(0, at) + parts[0] + ln.slice(at);
+          state.cursor.col = at + parts[0].length;
+          if (state.mode !== "INSERT") state.cursor.col = Math.max(0, state.cursor.col - 1);
+        } else {
+          const head = ln.slice(0, at) + parts[0];
+          const tail = parts[parts.length - 1] + ln.slice(at);
+          const mid = parts.slice(1, -1);
+          state.lines.splice(r, 1, head, ...mid, tail);
+          state.cursor = { row: r + parts.length - 1, col: parts[parts.length - 1].length };
+        }
+        state.modified = true;
+        clamp();
+        state.msg = "Pasted";
+      }
+
       function doPaste(after) {
         if (!state.reg.text) return;
         pushUndo();
@@ -729,9 +758,24 @@
         state.msg = "Not an editor command: " + verb;
       }
 
+      function onPaste(e) {
+        if (helpModal.classList.contains("open")) return;
+        const text = e.clipboardData && e.clipboardData.getData("text/plain");
+        if (text) {
+          e.preventDefault();
+          insertTextAtCursor(text);
+          render();
+        }
+      }
+
       function onKey(e) {
         if (helpModal.classList.contains("open")) {
           if (e.key === "Escape") { helpModal.classList.remove("open"); scrollEl.focus(); }
+          return;
+        }
+
+        // Allow native paste event on Ctrl+v / Cmd+v
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
           return;
         }
 
@@ -1023,6 +1067,7 @@
       }
 
       window.addEventListener("keydown", onKey);
+      window.addEventListener("paste", onPaste);
       scrollEl.addEventListener("click", () => scrollEl.focus());
       themeBtn.addEventListener("click", () => {
         applyTheme(document.documentElement.getAttribute("data-theme") === "1976" ? "2026" : "1976");
